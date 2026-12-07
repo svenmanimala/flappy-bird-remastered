@@ -3388,7 +3388,7 @@
 					);
 					drawPixelText(
 						ctx,
-						`UNLOCKED: ${saveData.unlockedStage}/6`,
+						'ALL 6 STAGES OPEN FOR PRACTICE',
 						90,
 						86,
 						2,
@@ -3417,12 +3417,9 @@
 							sy = 122 + row * 108,
 							sw = 375,
 							sh = 94;
-						const unlocked = st.id <= saveData.unlockedStage;
-						ctx.fillStyle = unlocked
-							? 'rgba(22,34,58,0.92)'
-							: 'rgba(18,18,26,0.85)';
+						ctx.fillStyle = 'rgba(22,34,58,0.92)';
 						ctx.fillRect(sx, sy, sw, sh);
-						ctx.strokeStyle = unlocked ? st.skyBot : '#444b5a';
+						ctx.strokeStyle = st.skyBot;
 						ctx.lineWidth = 2;
 						ctx.strokeRect(sx, sy, sw, sh);
 						drawPixelText(
@@ -3431,7 +3428,7 @@
 							sx + 14,
 							sy + 14,
 							1.8,
-							unlocked ? '#ffffff' : '#6e7688',
+							'#ffffff',
 							'left',
 						);
 						drawPixelText(
@@ -3440,33 +3437,32 @@
 							sx + 14,
 							sy + 38,
 							1.5,
-							unlocked ? '#9bb4d6' : '#555c6a',
+							'#9bb4d6',
 							'left',
 						);
-						if (unlocked) {
-							drawPixelButton(
-								sx + 14,
-								sy + 56,
-								150,
-								28,
-								'PRACTICE',
-								'#1e5838',
-								'#4eff8f',
-								'#ffffff',
-								() => {
-									AudioEngine.playClick();
-									startRun(true, idx);
-								},
-							);
-						} else {
+						drawPixelButton(
+							sx + 14,
+							sy + 56,
+							150,
+							28,
+							'PRACTICE',
+							'#1e5838',
+							'#4eff8f',
+							'#ffffff',
+							() => {
+								AudioEngine.playClick();
+								startRun(true, idx);
+							},
+						);
+						if (st.id <= saveData.unlockedStage) {
 							drawPixelText(
 								ctx,
-								`REACH SCORE ${st.minScore} TO UNLOCK`,
-								sx + 14,
-								sy + 62,
+								'REACHED',
+								sx + sw - 14,
+								sy + 64,
 								1.5,
-								'#ff7766',
-								'left',
+								'#ffd447',
+								'right',
 							);
 						}
 					});
