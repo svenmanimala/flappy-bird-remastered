@@ -193,7 +193,7 @@
 		<div id="game-wrapper">
 			<canvas id="game" width="960" height="540"></canvas>
 			<button id="mobile-ability-btn" type="button">
-				<span id="mobile-ability-label">ABILITY</span>
+				<span id="mobile-ability-label">DASH x0</span>
 				<span id="mobile-ability-sub">(SHIFT)</span>
 			</button>
 		</div>
@@ -478,10 +478,10 @@
 					{
 						key: 'dash',
 						title: 'DASH',
-						tag: 'PRESS SHIFT (15S CD)',
+						tag: 'PRESS SHIFT (STACKABLE)',
 						color: '#4eff8f',
-						line1: 'SURGES 150PX FORWARD WITH 0.2S PHASING',
-						line2: 'AND 0.4S POST-DASH INVULNERABILITY BLINK.',
+						line1: 'EACH PICKUP STACKS +1 DASH (NO AUTO-RECHARGE).',
+						line2: 'SURGES 150PX FORWARD WITH 0.2S PHASING + BLINK.',
 					},
 					{
 						key: 'tiny',
@@ -502,10 +502,10 @@
 					{
 						key: 'supernova',
 						title: 'SUPERNOVA',
-						tag: 'PRESS SHIFT (RARE)',
+						tag: 'INSTANT ON PICKUP!',
 						color: '#ff5238',
-						line1: 'VAPORIZES ALL VISIBLE PIPES & HAZARDS!',
-						line2: 'AWARDS +1 SCORE PER TARGET & +3 FEATHERS.',
+						line1: 'DETONATES IMMEDIATELY WHEN COLLECTED!',
+						line2: 'VAPORIZES ALL VISIBLE OBSTACLES & +3 FEATHERS.',
 					},
 				];
 
@@ -1234,14 +1234,12 @@
 					animTimer: 0,
 					frame: 1,
 					hasShield: false,
-					hasDash: false,
-					dashCooldown: 0,
+					dashCharges: 0,
 					dashActiveTimer: 0,
 					postDashInvuln: 0,
 					tinyTimer: 0,
 					ghostActive: false,
 					ghostTimer: 0,
-					hasSupernova: false,
 					afterimages: [],
 				};
 
@@ -1336,14 +1334,12 @@
 					bird.vy = -120;
 					bird.rot = 0;
 					bird.hasShield = false;
-					bird.hasDash = false;
-					bird.dashCooldown = 0;
+					bird.dashCharges = 0;
 					bird.dashActiveTimer = 0;
 					bird.postDashInvuln = 0;
 					bird.tinyTimer = 0;
 					bird.ghostActive = false;
 					bird.ghostTimer = 0;
-					bird.hasSupernova = false;
 					bird.afterimages = [];
 
 					pipes = [];
@@ -1537,16 +1533,11 @@
 				function doAbility() {
 					AudioEngine.unlock();
 					if (gameState !== 'PLAYING' || isPortraitPaused) return;
-					if (bird.hasSupernova) {
-						triggerSupernova();
-						return;
-					}
-					if (
-						bird.hasDash &&
-						bird.dashCooldown <= 0 &&
-						bird.dashActiveTimer <= 0
-					)
+					if (bird.dashCharges > 0 && bird.dashActiveTimer <= 0) {
+						bird.dashCharges -= 1;
 						triggerDash();
+						updateMobileButtonVisibility();
+					}
 				}
 
 				function togglePause() {
@@ -1564,23 +1555,25 @@
 				function triggerDash() {
 					bird.dashActiveTimer = 0.2;
 					bird.postDashInvuln = 0.4;
-					bird.dashCooldown = 15.0;
 					bird.vy = 0;
 					AudioEngine.playDash();
 					floatingTexts.push({
 						x: bird.x,
 						y: bird.y - 24,
-						text: 'DASH!',
+						text:
+							bird.dashCharges > 0
+								? `DASH! (${bird.dashCharges} LEFT)`
+								: 'DASH!',
 						color: '#4eff8f',
 						life: 0.7,
 					});
 				}
 
 				function triggerSupernova() {
-					bird.hasSupernova = false;
 					AudioEngine.playSupernova();
 					hitstopTimer = 0.05;
 					triggerShake(14, 1, 1);
+					bird.postDashInvuln = Math.max(bird.postDashInvuln, 0.5);
 					novaWave = { x: bird.x, y: bird.y, radius: 20, alpha: 1.0 };
 
 					let destroyed = 0;
@@ -1798,10 +1791,6 @@
 
 					if (bird.postDashInvuln > 0)
 						bird.postDashInvuln = Math.max(0, bird.postDashInvuln - dt);
-					if (bird.dashCooldown > 0) {
-						bird.dashCooldown = Math.max(0, bird.dashCooldown - dt);
-						updateMobileButtonVisibility();
-					}
 					if (bird.tinyTimer > 0)
 						bird.tinyTimer = Math.max(0, bird.tinyTimer - dt);
 					if (bird.ghostTimer > 0) {
@@ -2062,13 +2051,17 @@
 				}
 
 				function collectPowerup(type, px, py) {
+					if (type === 'supernova') {
+						triggerSupernova();
+						return;
+					}
+
 					AudioEngine.playPowerup();
 					spawnExplosion(px, py, '#ffffff', 12);
-					if (type !== 'supernova') {
-						sessionFeathers += 1;
-						saveData.starFeathers += 1;
-						writeSave();
-					}
+					sessionFeathers += 1;
+					saveData.starFeathers += 1;
+					writeSave();
+
 					if (type === 'shield') {
 						bird.hasShield = true;
 						floatingTexts.push({
@@ -2079,12 +2072,11 @@
 							life: 1.0,
 						});
 					} else if (type === 'dash') {
-						bird.hasDash = true;
-						bird.dashCooldown = 0;
+						bird.dashCharges += 1;
 						floatingTexts.push({
 							x: px,
 							y: py - 18,
-							text: 'DASH READY! [SHIFT]',
+							text: `DASH x${bird.dashCharges}! [SHIFT]`,
 							color: '#4eff8f',
 							life: 1.1,
 						});
@@ -2106,15 +2098,6 @@
 							text: 'GHOST PHASE!',
 							color: '#d580ff',
 							life: 1.0,
-						});
-					} else if (type === 'supernova') {
-						bird.hasSupernova = true;
-						floatingTexts.push({
-							x: px,
-							y: py - 20,
-							text: 'SUPERNOVA! PRESS SHIFT',
-							color: '#ff5238',
-							life: 1.4,
 						});
 					}
 					updateMobileButtonVisibility();
@@ -2720,7 +2703,7 @@
 					ctx.fillRect(0, H - 30, W, 30);
 					drawPixelText(
 						ctx,
-						'SPACE: FLAP | SHIFT: ABILITY | P: PAUSE',
+						'SPACE: FLAP | SHIFT: DASH | P: PAUSE',
 						14,
 						H - 21,
 						2,
@@ -2858,36 +2841,23 @@
 							color: '#68d8ff',
 						},
 						{
-							active: bird.hasDash,
+							active: bird.dashCharges > 0,
 							sprite: Sprites.powerups.dash,
-							sub: !bird.hasDash
-								? ''
-								: bird.dashCooldown > 0
-									? `${Math.ceil(bird.dashCooldown)}S`
-									: 'SHIFT',
-							cooldownRatio: bird.hasDash ? bird.dashCooldown / 15 : 0,
+							sub: bird.dashCharges > 0 ? 'SHIFT' : '',
+							countBadge: bird.dashCharges > 0 ? `X${bird.dashCharges}` : '',
 							color: '#4eff8f',
 						},
-						bird.ghostActive
-							? {
-									active: true,
-									sprite: Sprites.powerups.ghost,
-									sub: `${Math.ceil(bird.ghostTimer)}S`,
-									color: '#d580ff',
-								}
-							: bird.tinyTimer > 0
-								? {
-										active: true,
-										sprite: Sprites.powerups.tiny,
-										sub: `${Math.ceil(bird.tinyTimer)}S`,
-										color: '#ffe44d',
-									}
-								: { active: false, sprite: null, sub: '' },
 						{
-							active: bird.hasSupernova,
-							sprite: bird.hasSupernova ? Sprites.powerups.supernova : null,
-							sub: bird.hasSupernova ? 'SHIFT' : '',
-							color: '#ff5238',
+							active: bird.tinyTimer > 0,
+							sprite: Sprites.powerups.tiny,
+							sub: bird.tinyTimer > 0 ? `${Math.ceil(bird.tinyTimer)}S` : '',
+							color: '#ffe44d',
+						},
+						{
+							active: bird.ghostActive,
+							sprite: Sprites.powerups.ghost,
+							sub: bird.ghostActive ? `${Math.ceil(bird.ghostTimer)}S` : '',
+							color: '#d580ff',
 						},
 					];
 
@@ -2903,18 +2873,19 @@
 						ctx.strokeRect(sx, sy, box, box);
 						if (sl.sprite) {
 							ctx.save();
-							if (!sl.active || (sl.cooldownRatio && sl.cooldownRatio > 0))
-								ctx.globalAlpha = sl.active ? 0.45 : 0.25;
+							if (!sl.active) ctx.globalAlpha = 0.25;
 							ctx.drawImage(sl.sprite, sx + 9, sy + 9);
 							ctx.restore();
 						}
-						if (sl.cooldownRatio > 0) {
-							ctx.fillStyle = 'rgba(0,0,0,0.55)';
-							ctx.fillRect(
-								sx + 1,
-								sy + 1,
-								box - 2,
-								Math.round(box * sl.cooldownRatio),
+						if (sl.countBadge) {
+							drawPixelText(
+								ctx,
+								sl.countBadge,
+								sx + box - 2,
+								sy + 2,
+								1.5,
+								'#ffe040',
+								'right',
 							);
 						}
 						if (sl.sub)
@@ -3785,22 +3756,12 @@
 					}
 					mobileAbilityBtn.style.display = 'flex';
 					mobileAbilityBtn.classList.remove('supernova-ready', 'disabled');
-					if (bird.hasSupernova) {
-						mobileAbilityBtn.classList.add('supernova-ready');
-						mobileAbilityLabel.textContent = 'SUPERNOVA';
-						mobileAbilitySub.textContent = 'TAP BLAST!';
-					} else if (bird.hasDash) {
-						if (bird.dashCooldown > 0) {
-							mobileAbilityBtn.classList.add('disabled');
-							mobileAbilityLabel.textContent = `DASH ${Math.ceil(bird.dashCooldown)}S`;
-							mobileAbilitySub.textContent = 'COOLDOWN';
-						} else {
-							mobileAbilityLabel.textContent = 'DASH';
-							mobileAbilitySub.textContent = '(SHIFT)';
-						}
+					if (bird.dashCharges > 0) {
+						mobileAbilityLabel.textContent = `DASH x${bird.dashCharges}`;
+						mobileAbilitySub.textContent = '(SHIFT)';
 					} else {
 						mobileAbilityBtn.classList.add('disabled');
-						mobileAbilityLabel.textContent = 'ABILITY';
+						mobileAbilityLabel.textContent = 'DASH x0';
 						mobileAbilitySub.textContent = '(NONE)';
 					}
 				}
