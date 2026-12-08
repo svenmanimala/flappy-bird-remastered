@@ -46,7 +46,7 @@ Saved automatically in `localStorage` (`flappy_remaster_save`):
 
 ### 📱 Mobile Ready
 - **Mandatory Landscape Lock:** Automatically pauses gameplay and prompts portrait mobile users to rotate to landscape.
-- **Touch Controls:** Tap anywhere to flap and use the bottom-right **Ability** touch button to trigger Dash or Supernova.
+- **Touch Controls:** Tap anywhere to flap and use the bottom-right **Dash** touch button to trigger Dash.
 
 ---
 
